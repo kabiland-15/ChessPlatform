@@ -4,7 +4,7 @@
 # It reads the same environment file, so it uses the same database. Written for a Linux machine with systemd; it has not
 # been run on the machine this project was built on (a Mac).
 [Unit]
-Description=Chess platform coach worker
+Description=ChessPlatform coach worker
 After=network-online.target mysql.service chess.service
 Wants=network-online.target
 

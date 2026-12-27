@@ -1,4 +1,4 @@
-//! Sets up the logs, using the `logbook` framework (its own repository, next to this one).
+//! Sets up the logs, using the LogBook framework (its own repository, next to this one).
 //!
 //! Four logs, each its own file in `CHESS_LOG_DIR`, every line stamped with an ISO timestamp, a level and a category column:
 //!

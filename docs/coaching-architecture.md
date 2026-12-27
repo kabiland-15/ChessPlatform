@@ -16,7 +16,7 @@ contains" was checked in the code; anything that is an estimate or comes from me
 |---|---|
 | `crates/chess-core` | Rules on top of `shakmaty`: FEN, UCI, SAN, legality, results, move grading. A string API (`Position::from_fen`, `play`, `legal_moves`, `san_line`). It does **not** expose attack or defender maps. Grading constants: good < 50 cp, inaccuracy < 100, mistake < 200, blunder above (`score.rs`). |
 | `crates/engine` | Stockfish over UCI. `EngineLanes`: three separate processes, `Play` (1 thread), `Analysis` (default 2 threads), `Review` (1 thread). Each has its own queue and a `Busy` error when it cannot start in time. |
-| `crates/server` | axum 0.8, sqlx 0.8 with MySQL 8, `Store` trait with `MemoryStore` and `MySqlStore` and **one shared contract test** (`tests/store.rs`), utoipa docs, `logbook` logging, `iam-client` for sign-in. Tests use a `ScriptedEngine`. |
+| `crates/server` | axum 0.8, sqlx 0.8 with MySQL 8, `Store` trait with `MemoryStore` and `MySqlStore` and **one shared contract test** (`tests/store.rs`), utoipa docs, LogBook logging, `iam-client` for sign-in. Tests use a `ScriptedEngine`. |
 
 Config comes from `CHESS_*` environment variables (`config.rs`). `main.rs` already has a sub-command precedent
 (`chess-server migrate`).
@@ -30,7 +30,7 @@ Config comes from `CHESS_*` environment variables (`config.rs`). `main.rs` alrea
   the puzzle job treats it as finished after 30 idle minutes (`GAME_IDLE_MINUTES`).
 * People are only a `subject` string from the IAM service (`VARCHAR(128)`, case-sensitive collation). **There is no users
   table, no registration code, and no rating system** in this repository (searched for `elo`, `rating`, `glicko`).
-  Registration belongs to the separate `iam-rs` service.
+  Registration belongs to the separate `IAM` service.
 * **No move carries a timestamp.** A match stores the two clocks at the moment of the last write, not per move. Games
   against Stockfish have no clocks at all.
 * **No PGN import.** The only PGN-related code is the result string.
@@ -449,7 +449,7 @@ another person's data. Every number is an object `{value, n, interval, window, d
 
 Existing components reused: the `Store` pattern and contract test; the conditional-claim idea of `claim_run`; `EngineLanes` and the
 `Busy` handling; `chess-core` grading and replay; the puzzle service's severity rules as reference; `Caller`, `ApiError`, `ApiJson`;
-the docs `ORDER` list; `logbook`; `ScriptedEngine`; the settings bit-layout discipline for permanent category codes; the `puzzles` table
+the docs `ORDER` list; LogBook; `ScriptedEngine`; the settings bit-layout discipline for permanent category codes; the `puzzles` table
 as the exercise source.
 
 ## 10. Where I disagree with the brief

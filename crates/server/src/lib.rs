@@ -1,4 +1,4 @@
-//! The HTTP API of the chess platform: the same `/api/v1` contract as the Java version, so the reference web board
+//! The HTTP API of ChessPlatform: the same `/api/v1` contract as the Java version, so the reference web board
 //! (and any other client) works against either.
 //!
 //! * [`routes`]: the handlers and the router, with CORS and request timing.

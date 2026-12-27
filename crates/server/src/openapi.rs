@@ -36,7 +36,7 @@ use crate::{
 #[derive(OpenApi)]
 #[openapi(
     info(
-        title = "Chess platform API",
+        title = "ChessPlatform API",
         version = env!("CARGO_PKG_VERSION"),
         description = "Play against Stockfish, play a friend, set up and analyse positions, and solve puzzles from your own games."
     ),

@@ -2,7 +2,7 @@
 #   sudo systemctl daemon-reload && sudo systemctl enable --now chess
 # Written for a Linux machine with systemd. It has not been run on the machine this project was built on (a Mac).
 [Unit]
-Description=Chess platform server
+Description=ChessPlatform server
 After=network-online.target mysql.service
 Wants=network-online.target
 

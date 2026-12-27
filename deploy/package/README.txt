@@ -1,4 +1,4 @@
-Chess platform: sign-in service (IAM), chess server, coach worker.
+ChessPlatform: sign-in service (IAM), chess server, coach worker.
 No source code, Rust or Git is needed. MySQL 8 and Stockfish must be installed on this machine.
 
 1. Database (first time). Change the password in sql/dev-databases.sql, then as the MySQL administrator:

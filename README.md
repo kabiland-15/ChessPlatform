@@ -1,6 +1,6 @@
-# Chess platform (Rust)
+# ChessPlatform (Rust)
 
-The Rust port of the chess platform. It sits beside the Java version (`../chess-platform`), which stays untouched as the
+The Rust port of ChessPlatform. It sits beside the Java version (`../chess-platform`), which stays untouched as the
 reference. The HTTP API is the same `/api/v1` contract, so the web board (and anything else that talks to it) works
 against either server.
 
@@ -97,7 +97,7 @@ A value that is set but not understood stops the server at startup with a messag
 |---|---|---|
 | `crates/chess-core` | Rules: FEN, UCI, SAN, legality of a position (a sandbox board may be illegal, with every reason spelled out), results, move grading. Moves and SAN come from [`shakmaty`](https://crates.io/crates/shakmaty). | `chess-core` |
 | `crates/engine` | The only code that starts Stockfish. UCI over stdin/stdout, one queue per process, three lanes, queue-wait cap, restart-once, health check, cancel on disconnect. | `stockfish-adapter` |
-| `../logbook` | The logging framework, in its own repository: four logs, request ids, `branch!` and `Timer`, an axum access log. | |
+| `../LogBook` | The logging framework, in its own repository: four logs, request ids, `branch!` and `Timer`, an axum access log. | |
 | `crates/coach` | The coach's logic with no I/O: how a game is evaluated and summarised, win probability, the job rules (retries, dead letters). Talks to an engine and a database only through two traits. | |
 | `crates/server` | The HTTP API (`axum`), matches, puzzles, the storage layer (MySQL), the review, the log files, the API reference, the embedded web board. | `chess-api` + `web-client` |
 | `deploy/` | What to put on the machine: MySQL set-up, an environment file, a systemd unit, nginx, a backup script. See "Deploying on one machine". | |
@@ -435,9 +435,9 @@ What `deploy/` has (read `deploy/chess.env.example` first; every line is explain
 | `backup.sh` | A nightly `mysqldump --single-transaction`, keeping 14 |
 
 **Building needs three repositories side by side**, because logging and the IAM client come from separate ones:
-`ChessPlatform/`, `logbook/` and `IAM/` in the same folder (`logbook = { path = "../logbook" }` and
+`ChessPlatform/`, `LogBook/` and `IAM/` in the same folder (`logbook = { path = "../LogBook" }` and
 `iam-client = { path = "../IAM/crates/iam-client" }`). Once they are pushed to a git server, change those lines to
-`git = "..."` and the build no longer needs the folders. (Only the `iam-client` crate of `iam-rs` is used: this server
+`git = "..."` and the build no longer needs the folders. (Only the `iam-client` crate of `IAM` is used: this server
 depends on the IAM service's documented contract, not on its code or its database.)
 
 The steps, in order: create the database (`mysql-setup.sql`); build (`cargo build --release -p server`) and copy
@@ -525,7 +525,7 @@ curl -X POST localhost:8080/api/v1/games -H 'Authorization: Bearer dev-alice' -H
 
 ### Connecting the real IAM service
 
-The adapter is written: `CHESS_AUTH=iam`. It follows `docs/CONTRACT.md` of the IAM repository (`iam-rs`) and nothing else:
+The adapter is written: `CHESS_AUTH=iam`. It follows `docs/CONTRACT.md` of the IAM repository (`IAM`) and nothing else:
 this server never reads the IAM service's code or database, and the IAM service never reads this one's.
 
 **On the IAM machine, once** (with the IAM CLI, see its README): register the application (`chess`, audience `chess`), its
@@ -574,8 +574,8 @@ this service makes for a person who has already shown a good token.
 
 ## Logs
 
-Logging comes from the **`logbook`** framework, which lives in its own repository next to this one (`../logbook`, used as a
-path dependency: `logbook = { path = "../logbook" }` in `Cargo.toml`). Its README explains the framework; this is how this
+Logging comes from the **LogBook** framework, which lives in its own repository next to this one (`../LogBook`, used as a
+path dependency: `logbook = { path = "../LogBook" }` in `Cargo.toml`). Its README explains the framework; this is how this
 server uses it.
 
 Four logs, each its own file in `CHESS_LOG_DIR`, so you can read the one you want:
@@ -631,7 +631,7 @@ Each file is rolled daily and at 10 MB, kept 14 days, at most 200 MB per log. Th
 ```bash
 cargo test --workspace     # 445 tests (plus one ignored: the Lichess measurement). The 8 that need MySQL, and those that need Stockfish, say so and pass trivially if absent The ones that need Stockfish are skipped, and say so, if none is installed
 cargo clippy --workspace --all-targets
-cargo fmt -p server -p chess-core -p engine -p coach --check   # not --all: that would also walk the iam-rs repository (a path dependency)
+cargo fmt -p server -p chess-core -p engine -p coach --check   # not --all: that would also walk the IAM repository (a path dependency)
 ```
 
 The API tests are the Java suites ported one for one (no engine, scripted engine, automatic review, real Stockfish), plus

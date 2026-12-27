@@ -1,4 +1,4 @@
-# The Windows zip, built on Windows. Needs ChessPlatform, IAM and logbook side by side.
+# The Windows zip, built on Windows. Needs ChessPlatform, IAM and LogBook side by side.
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot\..\..").Path
 $iam = (Resolve-Path $(if ($env:IAM_DIR) { $env:IAM_DIR } else { "$root\..\IAM" })).Path

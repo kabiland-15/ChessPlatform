@@ -23,7 +23,7 @@ In `config/server.env`, `IAM_PUBLIC_URL` and `CHESS_PUBLIC_URL` are the only lin
 lists what a domain needs once: DNS, nginx with certificates, keys, mail and new databases.
 
 `.github/workflows/release.yml` builds all three zips on GitHub and attaches them to a release when a `v*` tag is pushed.
-It needs `IAM` and `logbook` on GitHub (and a `REPO_TOKEN` secret if they are private). **It has not been run**, and neither
+It needs `IAM` and `LogBook` on GitHub (and a `REPO_TOKEN` secret if they are private). **It has not been run**, and neither
 have the Windows scripts.
 
 ## Folders
@@ -33,7 +33,7 @@ Building needs three repositories side by side, with these names:
 ```
 some-folder/
   ChessPlatform/   this repository
-  logbook/         the logging library
+  LogBook/         the logging library
   IAM/             the sign-in service (the server uses its iam-client crate)
 ```
 

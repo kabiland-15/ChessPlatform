@@ -1,6 +1,6 @@
 [package]
 name = "server"
-description = "The HTTP API of the chess platform: the same /api/v1 contract as the Java version."
+description = "The HTTP API of ChessPlatform: the same /api/v1 contract as the Java version."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
