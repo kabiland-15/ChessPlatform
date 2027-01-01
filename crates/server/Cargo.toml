@@ -25,6 +25,7 @@ coach.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 logbook = { workspace = true, features = ["axum"] }
+bulwark.workspace = true
 iam-client.workspace = true
 async-trait.workspace = true
 thiserror.workspace = true

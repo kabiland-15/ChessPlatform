@@ -1,5 +1,5 @@
 # Builds the download zips for Linux, Windows and macOS and attaches them to a GitHub release.
-# Needs: the IAM and LogBook repositories on GitHub, and (if they are private) a repository secret REPO_TOKEN
+# Needs: the IAM, LogBook and Bulwark repositories on GitHub, and (if they are private) a repository secret REPO_TOKEN
 # that can read them. Runs when a tag such as v0.1.0 is pushed.
 name: release
 on:
@@ -21,6 +21,8 @@ jobs:
         with: { repository: "${{ github.repository_owner }}/IAM", path: IAM, token: "${{ secrets.REPO_TOKEN || github.token }}" }
       - uses: actions/checkout@v4
         with: { repository: "${{ github.repository_owner }}/LogBook", path: LogBook, token: "${{ secrets.REPO_TOKEN || github.token }}" }
+      - uses: actions/checkout@v4
+        with: { repository: "${{ github.repository_owner }}/Bulwark", path: Bulwark, token: "${{ secrets.REPO_TOKEN || github.token }}" }
       - name: Package (Linux, macOS)
         if: runner.os != 'Windows'
         run: ChessPlatform/deploy/package/package.sh

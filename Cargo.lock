@@ -186,6 +186,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "bulwark"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "base64 0.22.1",
+ "form_urlencoded",
+ "futures-util",
+ "getrandom 0.4.3",
+ "hmac",
+ "http-body-util",
+ "regex",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1842,6 +1860,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "axum",
+ "bulwark",
  "chess-core",
  "chrono",
  "coach",

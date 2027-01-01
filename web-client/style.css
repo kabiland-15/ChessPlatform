@@ -427,3 +427,15 @@ html[data-scorebar="off"] { --bar-offset: 0px; }
 #lesson-live ul { margin: 6px 0; padding-left: 18px; }
 #lesson-live .buttons { margin-top: 8px; }
 .turning { color: var(--danger); font-weight: 700; }
+/* The piece shapes: used by the page, never seen themselves. (No inline style: the content security policy forbids it.) */
+.sprite { position: absolute; }
+
+/* Moving between the sections (see moveToTab in app.js): what slides in from the right must not make the page scroll sideways. */
+.sliding { overflow-x: clip; }
+/* Grey shapes hold the place of what is still being fetched. They show only when the wait is long enough to notice. */
+.grey { display: grid; gap: 14px; animation: appear 0.2s 0.15s backwards; }
+.grey i { height: 14px; border-radius: 7px; background: var(--line); animation: breathe 1.4s ease-in-out infinite; }
+.grey i:nth-child(even) { width: 72%; }
+@keyframes appear { from { opacity: 0; } }
+@keyframes breathe { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .grey, .grey i { animation: none; } }

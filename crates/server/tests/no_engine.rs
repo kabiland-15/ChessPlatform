@@ -172,7 +172,7 @@ async fn unknown_fields_are_rejected() {
         .post("/api/v1/games", r#"{"mode":"PLAY","colour":"WHITE"}"#)
         .await
         .expect(400);
-    assert_eq!(error["message"], "The request body could not be read.");
+    assert_eq!(error["reasons"][0], "colour: is not known here");
 }
 
 #[tokio::test]

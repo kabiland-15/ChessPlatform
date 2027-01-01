@@ -8,7 +8,7 @@
 use std::sync::OnceLock;
 
 use axum::Router;
-use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE};
+use axum::http::header::{CACHE_CONTROL, CONTENT_SECURITY_POLICY, CONTENT_TYPE};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use serde_json::{Value, json};
@@ -316,7 +316,16 @@ fn no_store(response: impl IntoResponse) -> Response {
 /// `/api-docs` (the page) and `/api-docs/endpoints.json` (what it shows). Both are open.
 pub fn docs() -> Router {
     Router::new()
-        .route("/api-docs", get(|| async { no_store(Html(PAGE)) }))
+        .route(
+            "/api-docs",
+            get(|| async {
+                let policy = format!(
+                    "default-src 'none'; script-src {}; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+                    bulwark::inline_script_hashes(PAGE)
+                );
+                no_store(([(CONTENT_SECURITY_POLICY, policy)], Html(PAGE)))
+            }),
+        )
         .route(
             "/api-docs/endpoints.json",
             get(|| async {

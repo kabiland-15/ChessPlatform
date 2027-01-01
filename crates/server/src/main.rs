@@ -178,9 +178,12 @@ async fn main() -> ExitCode {
         }
     );
 
-    let served = axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown())
-        .await;
+    let served = axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown())
+    .await;
     // Hand the last changes of live matches to the database before the process ends.
     matches.flush().await;
     engine.close().await;

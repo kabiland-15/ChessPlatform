@@ -2129,6 +2129,7 @@
         state.notice = { message: 'Not the best move here. Try another.', reasons: [] };
       }
       render();
+      if (!r.correct) shakeBoard();
     } catch (e) {
       state.busy = null;
       matchProblem(e);
@@ -2421,13 +2422,41 @@
 
   function setTab(name) {
     if (!TABS.includes(name)) return;
+    const before = state.tab;
+    const from = $('tab-' + before).getBoundingClientRect();
     if (!PAGE_TABS.includes(name)) switchSection(name);
     state.tab = name;
     savePref('chess.tab', name);
     render();
+    if (name !== before) moveToTab(before, name, from);
     if (name === 'coach') loadCoach();
     if (name === 'lessons') loadLessons();
     window.scrollTo(0, 0);
+  }
+
+  // Small movements of the page itself. They follow the same switch as the pieces: the system's wish for less motion, and
+  // "off" in Settings.
+  const EASE = 'cubic-bezier(.2, .7, .2, 1)';
+
+  /** The line under the tabs glides to the new one, and what changed comes in from that side. The board stays where it is. */
+  function moveToTab(before, name, from) {
+    if (!motionOn()) return;
+    const tab = $('tab-' + name);
+    const to = tab.getBoundingClientRect();
+    tab.animate([{ left: from.left - to.left + 12 + 'px', right: to.right - from.right + 12 + 'px' }, { left: '12px', right: '12px' }],
+      { duration: 280, easing: EASE, pseudoElement: '::after' });
+    const part = PAGE_TABS.includes(name) ? $('page-' + name) : PAGE_TABS.includes(before) ? $('page-play') : document.querySelector('#page-play .panel');
+    const side = TABS.indexOf(name) > TABS.indexOf(before) ? 32 : -32;
+    part.getAnimations().forEach((a) => a.cancel());
+    document.body.classList.add('sliding');
+    part.animate([{ opacity: 0, transform: 'translateX(' + side + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE })
+      .finished.catch(() => {}).then(() => document.body.classList.remove('sliding'));
+  }
+
+  /** A wrong answer: the board shakes, once. */
+  function shakeBoard() {
+    if (!motionOn()) return;
+    el.board.animate([0, -7, 6, -4, 2, 0].map((x) => ({ transform: 'translateX(' + x + 'px)' })), { duration: 320, easing: 'ease-out' });
   }
 
   function renderTabs() {
@@ -2668,7 +2697,15 @@
       body.appendChild(node('div', 'box empty', needsSignIn() ? 'Sign in to see what the coach has made of your games.' : 'The coach needs sign-in, and this server is running with it off.'));
       return;
     }
-    if (!c || c.loading) { status.textContent = 'Looking at your finished games…'; return; }
+    if (!c || c.loading) {
+      status.textContent = 'Looking at your finished games…';
+      for (let i = 0; i < 2; i++) {
+        const box = body.appendChild(node('div', 'box grey'));
+        box.setAttribute('aria-hidden', 'true');
+        for (let k = 0; k < 4; k++) box.appendChild(node('i'));
+      }
+      return;
+    }
     if (c.error) { status.textContent = 'The coach could not be reached.'; body.appendChild(node('div', 'box empty', c.error)); return; }
     const o = c.overview;
     if (!o.enabled) { status.textContent = 'The coach is not running.'; body.appendChild(node('div', 'box empty', o.reason)); return; }

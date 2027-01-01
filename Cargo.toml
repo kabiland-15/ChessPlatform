@@ -20,5 +20,7 @@ engine = { path = "crates/engine" }
 coach = { path = "crates/coach" }
 # The logging framework lives in its own repository, next to this one.
 logbook = { path = "../LogBook" }
+# Rate limits, the caller's real address, body limits and security headers (its own repository, next to this one).
+bulwark = { path = "../Bulwark" }
 # What an application needs to accept the IAM service's tokens (also its own repository, next to this one).
 iam-client = { path = "../IAM/crates/iam-client" }

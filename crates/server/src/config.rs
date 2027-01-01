@@ -41,6 +41,8 @@ pub struct Config {
     /// machines can reach. The server then listens on this machine only, but it is not private, so it applies the same
     /// refusals as when it listens on a public address: sign-in must be set up, and the fake development sign-in is refused.
     pub public_facing: bool,
+    /// `CHESS_RATE_LIMITS`. Limit how often one address, and one person, may ask. On by default.
+    pub rate_limits: bool,
     /// `CHESS_INSTANCE_ID`: 1 to 12 lower-case letters and digits. Names this server process, and is the start of every
     /// match id it makes. A live match belongs to the instance that started it and is only run by that instance, so a
     /// load balancer can send a match's requests to the right one by the start of its id (see "Scaling" in the README).
@@ -409,6 +411,7 @@ impl Default for Config {
                 depth: 10,
             },
             public_facing: false,
+            rate_limits: true,
             instance_id: "main".into(),
             database: DatabaseConfig {
                 url: None,
@@ -497,6 +500,7 @@ impl Config {
                 .ok()
                 .filter(|v| !v.trim().is_empty()),
             public_facing: flag("CHESS_PUBLIC_FACING", d.public_facing)?,
+            rate_limits: flag("CHESS_RATE_LIMITS", d.rate_limits)?,
             instance_id,
             database: DatabaseConfig {
                 url: std::env::var("CHESS_DATABASE_URL")

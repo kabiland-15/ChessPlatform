@@ -16,6 +16,7 @@
 //! times that is closed, which is how a player whose network has silently gone is noticed.
 
 use std::sync::Arc;
+use std::sync::LazyLock;
 use std::time::Duration;
 
 use axum::body::Bytes;
@@ -23,6 +24,7 @@ use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
 use axum::response::Response;
+use bulwark::{Limit, RateLimiter, Refusal};
 use futures_util::stream::SplitSink;
 use futures_util::{SinkExt, StreamExt};
 use serde::{Deserialize, Serialize};
@@ -39,6 +41,8 @@ use crate::store::{Store, StoreError};
 
 /// The most a client may send in one message. The biggest real one is a move.
 const MAX_MESSAGE_BYTES: usize = 4096;
+/// How many WebSockets one person may have open: a few tabs and devices, and the old one of a connection just lost.
+pub const MAX_LIVE_CONNECTIONS: usize = 10;
 /// A client that will not take a message in this long is dropped rather than waited for.
 const SEND_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -183,10 +187,18 @@ pub(crate) async fn live(
         .await?
         .filter(|h| h.snapshot().color_of(&subject).is_some())
         .ok_or_else(|| ApiError::NotFound(format!("There is no match with id '{id}' for you.")))?;
+    let permit = state.live_connections.open(&subject).ok_or_else(|| {
+        ApiError::Refused(Refusal::TooMany {
+            retry_after: Duration::from_secs(10),
+        })
+    })?;
     let heartbeat = Duration::from_secs(state.match_limits.heartbeat_seconds.max(1));
     Ok(upgrade
         .max_message_size(MAX_MESSAGE_BYTES)
-        .on_upgrade(move |socket| serve(socket, handle, subject, heartbeat)))
+        .on_upgrade(move |socket| async move {
+            let _permit = permit;
+            serve(socket, handle, subject, heartbeat).await;
+        }))
 }
 
 type Sink = SplitSink<WebSocket, Message>;
@@ -250,6 +262,8 @@ async fn serve(socket: WebSocket, handle: MatchHandle, subject: String, heartbea
     let mut beat = tokio::time::interval(heartbeat);
     beat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     beat.tick().await;
+    // Far more than a person can do. Each message makes the server work and answer, so a script is cut off.
+    let messages = RateLimiter::new(Limit::per_second(10).burst(50));
 
     let why = 'session: {
         if !push_state(&mut sink, &mut feed, &subject).await {
@@ -270,6 +284,9 @@ async fn serve(socket: WebSocket, handle: MatchHandle, subject: String, heartbea
                         break 'session "closed";
                     };
                     last_heard = Instant::now();
+                    if messages.check("").is_err() {
+                        break 'session "too many messages";
+                    }
                     match message {
                         Message::Text(text) => {
                             if !handle_text(&mut sink, &handle, &subject, text.as_str()).await {
@@ -302,7 +319,16 @@ async fn serve(socket: WebSocket, handle: MatchHandle, subject: String, heartbea
 
 /// Carries out one message from the player. Returns false when the reply could not be sent, which ends the connection.
 async fn handle_text(sink: &mut Sink, handle: &MatchHandle, subject: &str, text: &str) -> bool {
-    let message: ClientMessage = match serde_json::from_str(text) {
+    static ALLOWED: LazyLock<bulwark::Object> = LazyLock::new(crate::inputs::live_message);
+    let parsed = serde_json::from_str::<serde_json::Value>(text)
+        .map_err(|e| e.to_string())
+        .and_then(|value| match ALLOWED.problems(&value) {
+            problems if problems.is_empty() => {
+                serde_json::from_value(value).map_err(|e| e.to_string())
+            }
+            problems => Err(problems.join("; ")),
+        });
+    let message: ClientMessage = match parsed {
         Ok(m) => m,
         Err(e) => {
             return send_error(

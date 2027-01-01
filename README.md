@@ -73,6 +73,7 @@ needs the engine answers 503.
 | `CHESS_DB_MAX_CONNECTIONS`, `CHESS_DB_ACQUIRE_TIMEOUT_SECONDS` | `10`, `5` | Connections this instance keeps open (MySQL's own limit is shared with everything else on it), and how long a request waits for one |
 | `CHESS_DB_MIGRATE` | `true` | Create or update the tables at start. Say `false` where the server's database user may not change the schema, and run `chess-server migrate` instead |
 | `CHESS_INSTANCE_ID` | `main` | 1 to 12 lower-case letters and digits. Names this server, and starts every match id it makes (see "Scaling") |
+| `CHESS_RATE_LIMITS` | `true` | One address may make 20 API calls a second (bursts of 100); one person 2 engine calls a second (bursts of 30) and 6 imports a minute (bursts of 10). Over that: 429 with `Retry-After` |
 | `CHESS_PUBLIC_FACING` | `false` | `true` behind a reverse proxy. The server then refuses to run without a real sign-in setting, refuses the fake one, and with `CHESS_AUTH=iam` demands an `https` issuer |
 | `CHESS_PUZZLES_ENABLED` | `true` | The daily puzzle job |
 | `CHESS_PUZZLE_START_HOUR_UTC` | `3` | The job does not start for the day before this hour (UTC) |
@@ -98,6 +99,7 @@ A value that is set but not understood stops the server at startup with a messag
 | `crates/chess-core` | Rules: FEN, UCI, SAN, legality of a position (a sandbox board may be illegal, with every reason spelled out), results, move grading. Moves and SAN come from [`shakmaty`](https://crates.io/crates/shakmaty). | `chess-core` |
 | `crates/engine` | The only code that starts Stockfish. UCI over stdin/stdout, one queue per process, three lanes, queue-wait cap, restart-once, health check, cancel on disconnect. | `stockfish-adapter` |
 | `../LogBook` | The logging framework, in its own repository: four logs, request ids, `branch!` and `Timer`, an axum access log. | |
+| `../Bulwark` | Protection at the HTTP edge, in its own repository: the caller's real address, rate limits, body limits, the host check, security headers. Its README says what it does not do. | |
 | `crates/coach` | The coach's logic with no I/O: how a game is evaluated and summarised, win probability, the job rules (retries, dead letters). Talks to an engine and a database only through two traits. | |
 | `crates/server` | The HTTP API (`axum`), matches, puzzles, the storage layer (MySQL), the review, the log files, the API reference, the embedded web board. | `chess-api` + `web-client` |
 | `deploy/` | What to put on the machine: MySQL set-up, an environment file, a systemd unit, nginx, a backup script. See "Deploying on one machine". | |
@@ -434,9 +436,9 @@ What `deploy/` has (read `deploy/chess.env.example` first; every line is explain
 | `nginx.conf` | TLS, the WebSocket upgrade, request and connection limits, the API docs hidden |
 | `backup.sh` | A nightly `mysqldump --single-transaction`, keeping 14 |
 
-**Building needs three repositories side by side**, because logging and the IAM client come from separate ones:
-`ChessPlatform/`, `LogBook/` and `IAM/` in the same folder (`logbook = { path = "../LogBook" }` and
-`iam-client = { path = "../IAM/crates/iam-client" }`). Once they are pushed to a git server, change those lines to
+**Building needs four repositories side by side**, because logging, the edge protection and the IAM client come from separate
+ones: `ChessPlatform/`, `LogBook/`, `Bulwark/` and `IAM/` in the same folder (`logbook = { path = "../LogBook" }`,
+`bulwark = { path = "../Bulwark" }` and `iam-client = { path = "../IAM/crates/iam-client" }`). Once they are pushed to a git server, change those lines to
 `git = "..."` and the build no longer needs the folders. (Only the `iam-client` crate of `IAM` is used: this server
 depends on the IAM service's documented contract, not on its code or its database.)
 

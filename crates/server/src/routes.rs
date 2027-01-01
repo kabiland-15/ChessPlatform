@@ -9,6 +9,7 @@ use axum::http::{HeaderMap, Method, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router, middleware};
+use bulwark::ConnectionLimiter;
 use chess_core::Color;
 use engine::ChessEngine;
 
@@ -32,10 +33,10 @@ use crate::dto::{
     HealthView, MeView, MoveRequest, SetupRequest,
 };
 use crate::error::{ApiError, ApiJson, OptionalApiJson};
-use crate::live::{TicketStore, live};
+use crate::live::{MAX_LIVE_CONNECTIONS, TicketStore, live};
 use crate::match_routes::{create_match, get_match, join_match, match_ticket, review_match};
 use crate::matches::MatchRegistry;
-use crate::middleware::{access_log, cors};
+use crate::middleware::{CostlyCalls, access_log, cors, guard, limit_costly_calls, proxy_trust};
 use crate::puzzle_routes::{
     attempt, get_puzzle, give_up, list as list_puzzles, next as next_puzzle,
     status as puzzle_status,
@@ -57,6 +58,8 @@ pub struct AppState {
     pub auth: Auth,
     pub matches: Arc<MatchRegistry>,
     pub tickets: Arc<TicketStore>,
+    /// How many WebSockets each person has open.
+    pub live_connections: ConnectionLimiter,
     pub match_limits: MatchConfig,
     pub store: Arc<dyn Store>,
     pub store_status: Arc<StoreStatus>,
@@ -127,6 +130,7 @@ impl AppState {
                 std::time::Duration::from_secs(config.matches.ticket_seconds),
                 store.clone(),
             )),
+            live_connections: ConnectionLimiter::new(MAX_LIVE_CONNECTIONS),
             match_limits: config.matches.clone(),
             store,
             store_status,
@@ -154,7 +158,7 @@ pub fn router(state: AppState, config: &Config) -> Router {
     let slow_ms = config.slow_request_ms;
 
     // The games need a signed-in person (when sign-in is on). Health, who-am-I, the web board and the docs are open.
-    let games = Router::new()
+    let mut games = Router::new()
         .route("/api/v1/games", post(create))
         .route("/api/v1/games/{id}", get(get_game))
         .route("/api/v1/games/{id}/moves", post(play_move))
@@ -205,19 +209,33 @@ pub fn router(state: AppState, config: &Config) -> Router {
             axum::routing::delete(coach_delete_import),
         )
         .route("/api/v1/coach/weaknesses", get(coach_weaknesses))
-        .route("/api/v1/coach/weaknesses/{category}", get(coach_weakness))
-        .route_layer(middleware::from_fn_with_state(
-            state.auth.clone(),
-            require_auth,
+        .route("/api/v1/coach/weaknesses/{category}", get(coach_weakness));
+    // Innermost: a stranger, or somebody asking too often, is told so before anything they sent is looked at.
+    let inputs = middleware::from_fn_with_state(crate::inputs::list(), bulwark::inputs);
+    games = games.route_layer(inputs.clone());
+    if config.rate_limits {
+        games = games.route_layer(middleware::from_fn_with_state(
+            Arc::new(CostlyCalls::default()),
+            limit_costly_calls,
         ));
+    }
+    // Added after the limits, so it runs before them.
+    let games = games.route_layer(middleware::from_fn_with_state(
+        state.auth.clone(),
+        require_auth,
+    ));
 
-    let mut app = Router::new()
-        .merge(games)
+    let open = Router::new()
         .route("/api/v1/health", get(health))
         .route("/api/v1/me", get(me))
         .route("/api/v1/settings/options", get(options))
         // Outside the sign-in check on purpose: a browser cannot put a header on a WebSocket. It carries a ticket.
         .route("/api/v1/matches/{id}/live", get(live))
+        .route_layer(inputs);
+
+    let mut app = Router::new()
+        .merge(games)
+        .merge(open)
         .route("/", get(index))
         .fallback(fallback)
         .method_not_allowed_fallback(method_not_allowed)
@@ -229,8 +247,17 @@ pub fn router(state: AppState, config: &Config) -> Router {
 
     app.layer(middleware::from_fn_with_state(origins, cors))
         .layer(middleware::from_fn_with_state(
+            guard(config),
+            bulwark::guard,
+        ))
+        .layer(middleware::from_fn_with_state(
             access_log(slow_ms),
             logbook::http::handle,
+        ))
+        // Outermost: the log and the limits both use the address this finds.
+        .layer(middleware::from_fn_with_state(
+            proxy_trust(config),
+            bulwark::client_address,
         ))
 }
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds one zip with everything a server needs, for the system this runs on (a Linux zip must be built on Linux).
-# Needs ChessPlatform, IAM and LogBook side by side.    ./deploy/package/package.sh
+# Needs ChessPlatform, IAM, LogBook and Bulwark side by side.    ./deploy/package/package.sh
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 IAM="$(cd "${IAM_DIR:-$ROOT/../IAM}" && pwd)"

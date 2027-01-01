@@ -4,6 +4,7 @@ use axum::Json;
 use axum::extract::{FromRequest, Request};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use bulwark::Refusal;
 use chess_core::ChessError;
 use engine::EngineError;
 use serde::de::DeserializeOwned;
@@ -38,6 +39,8 @@ pub enum ApiError {
     Unauthorized(AuthError),
     /// 503: the database could not be reached. The detail is logged, not shown.
     Storage(String),
+    /// Turned away by a limit, or by another check of the `bulwark` crate.
+    Refused(Refusal),
 }
 
 impl ApiError {
@@ -208,6 +211,13 @@ impl IntoResponse for ApiError {
                     ),
                 )
             }
+            ApiError::Refused(refusal) => {
+                retry_after = refusal.retry_after_seconds();
+                (
+                    refusal.status(),
+                    body(refusal.status(), refusal.message(), vec![]),
+                )
+            }
             ApiError::Internal(detail) => {
                 tracing::error!("Unexpected failure: {detail}");
                 (
@@ -238,7 +248,7 @@ impl IntoResponse for ApiError {
 }
 
 /// The largest request body the API reads.
-const MAX_BODY_BYTES: usize = 1024 * 1024;
+pub(crate) const MAX_BODY_BYTES: usize = 1024 * 1024;
 
 /// A JSON body that must be there. Reads it whatever the `Content-Type`, rejects unknown fields (the types ask for
 /// that), then validates it. Every failure is the usual error body.

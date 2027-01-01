@@ -11,6 +11,13 @@ use rust_embed::RustEmbed;
 #[folder = "../../web-client"]
 struct Assets;
 
+/// The board's page, for working out which inline scripts it may run.
+pub fn index_html() -> String {
+    Assets::get("index.html")
+        .map(|file| String::from_utf8_lossy(&file.data).into_owned())
+        .unwrap_or_default()
+}
+
 /// The file at `path` (no leading slash), or `None`. Never cached: the board is a few small files, and a stale script
 /// after an upgrade is worse than a few extra requests.
 pub fn serve(path: &str) -> Option<Response> {

@@ -1200,7 +1200,7 @@ async fn a_bad_request_or_a_hostile_file_is_refused_whole() {
     // Larger than the API reads at all.
     post(import_body(&"x".repeat(1_200_000), "Ann"))
         .await
-        .expect(400);
+        .expect(413);
     // Deep, unbalanced variations and comments do not hang or crash.
     let nasty = format!(
         "[White \"Ann\"]\n[Black \"Bob\"]\n[Date \"{}\"]\n[Result \"1-0\"]\n\n1. e4 {}",
